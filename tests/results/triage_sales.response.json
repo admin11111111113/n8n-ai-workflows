@@ -1,0 +1,57 @@
+{
+  "email": {
+    "from": "Tom Becker <t.becker@hausmann-logistik.de>",
+    "subject": "Pricing for 40 seats + API access?",
+    "body": "Hi team,\n\nWe are a logistics company in Hamburg evaluating tools for automating shipment status emails. We would need about 40 seats and API access. Could you send pricing for an annual plan and tell me if you offer an EU data residency option? We plan to decide before end of January.\n\nBest regards,\nTom Becker\nHead of Operations, Hausmann Logistik GmbH"
+  },
+  "category": "sales",
+  "confidence": 0.95,
+  "sentiment": "neutral",
+  "urgency": "medium",
+  "summary": "Prospect requests pricing for 40 seats with API access and EU data residency, planning to decide by end of January.",
+  "entities": {
+    "people": [
+      "Tom Becker"
+    ],
+    "organizations": [
+      "Hausmann Logistik GmbH"
+    ],
+    "emails": [
+      "t.becker@hausmann-logistik.de"
+    ],
+    "account_ids": [],
+    "amounts": [],
+    "dates": [
+      "2027-01-31"
+    ]
+  },
+  "sales": {
+    "seats": 40,
+    "product_interest": "annual plan",
+    "decision_deadline": "2027-01-31",
+    "questions": [
+      "pricing for an annual plan",
+      "EU data residency option"
+    ]
+  },
+  "invoice": null,
+  "llm": {
+    "model": "openai/gpt-oss-20b",
+    "total_tokens": 909
+  },
+  "action": "create_crm_deal",
+  "crm": {
+    "contact_name": "Tom Becker",
+    "contact_email": "t.becker@hausmann-logistik.de",
+    "company": "Hausmann Logistik GmbH",
+    "seats": 40,
+    "product_interest": "annual plan",
+    "decision_deadline": "2027-01-31",
+    "open_questions": [
+      "pricing for an annual plan",
+      "EU data residency option"
+    ],
+    "priority": "high",
+    "stage": "new_inbound"
+  }
+}

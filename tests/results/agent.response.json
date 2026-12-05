@@ -1,0 +1,25 @@
+{
+  "question": "A client in Germany wants to pay an invoice of 1,250 EUR plus 19% VAT. Get today's EUR to USD exchange rate and tell me the total including VAT in both EUR and USD, rounded to 2 decimals.",
+  "answer": "EUR: 1,487.50 EUR  \nUSD: 1,606.65 USD  \nRate: 1.0801 (EUR→USD) as of 2026‑12‑04",
+  "tools_used": [
+    "get_exchange_rate",
+    "calculator"
+  ],
+  "steps": [
+    {
+      "tool": "get_exchange_rate",
+      "input": {
+        "from": "EUR",
+        "to": "USD"
+      },
+      "observation": "[{\"amount\":1,\"base\":\"EUR\",\"date\":\"2026-12-04\",\"rates\":{\"USD\":1.0801}}]"
+    },
+    {
+      "tool": "calculator",
+      "input": {
+        "input": "1487.5*1.0801"
+      },
+      "observation": "[{\"response\":\"1606.64875\"}]"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "lead_id": "L-mxa5bpgf-i9l1",
+  "received_at": "2026-12-05T08:23:52.343Z",
+  "score": 1,
+  "signals": {
+    "concrete_problem": false,
+    "budget_2k_plus": false,
+    "starts_within_month": false,
+    "business_identity": false,
+    "asks_for_meeting": false,
+    "decision_maker": false,
+    "low_intent": true
+  },
+  "score_reason": "Lead is a student with no immediate project, low intent to buy.",
+  "route": "cold",
+  "lead": {
+    "name": "Mark",
+    "email": "mark.t@gmail.com",
+    "company": null,
+    "phone": null,
+    "need": "hey just curious what n8n is and whether it's free.",
+    "budget": null,
+    "timeline": null,
+    "decision_maker": null
+  },
+  "reply_draft": "Hi Mark,\n\nThanks for reaching out! n8n is an open‑source workflow automation tool that lets you connect apps and services without coding. It’s free to use on your own server, and we also offer hosted plans if you need extra support.\n\nIf you’d like to explore how it could help with future projects, feel free to reply and we can set up a quick demo or chat.\n\nBest,\nDeidei Corp team",
+  "source": "website contact form",
+  "message": "hey just curious what n8n is and whether it's free. not planning anything right now, just a student looking around.",
+  "llm": {
+    "model": "openai/gpt-oss-20b",
+    "total_tokens": 854
+  },
+  "stored": true,
+  "next_step": "nurture_sequence"
+}

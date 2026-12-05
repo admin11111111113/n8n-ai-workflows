@@ -1,0 +1,39 @@
+{
+  "email": {
+    "from": "Priya Sharma <priya.sharma@northwind-retail.com>",
+    "subject": "Order export stopped working since Monday",
+    "body": "Hello,\n\nSince Monday our nightly order export to Google Sheets has stopped. The last successful run was on Sunday 1 December. We did not change anything on our side. Our account ID is NW-20931. This is blocking our warehouse team, so it is quite urgent.\n\nThanks,\nPriya"
+  },
+  "category": "support",
+  "confidence": 0.95,
+  "sentiment": "negative",
+  "urgency": "high",
+  "summary": "Nightly order export to Google Sheets stopped working since Monday, blocking warehouse operations.",
+  "entities": {
+    "people": [
+      "Priya Sharma"
+    ],
+    "organizations": [
+      "Northwind Retail"
+    ],
+    "emails": [
+      "priya.sharma@northwind-retail.com"
+    ],
+    "account_ids": [
+      "NW-20931"
+    ],
+    "amounts": [],
+    "dates": [
+      "2026-12-01"
+    ]
+  },
+  "sales": null,
+  "invoice": null,
+  "llm": {
+    "model": "openai/gpt-oss-20b",
+    "total_tokens": 893
+  },
+  "action": "draft_reply",
+  "queue": "support-priority",
+  "draft_reply": "Hi Priya,\n\nThanks for reaching out. I see that the nightly order export for account NW‑20931 stopped working on Monday, after the last successful run on Sunday 1 December. We’ll investigate the export logs and any recent changes on our side that might have impacted the integration. I’ll have our engineering team review this and you can expect an update within the next 4 business hours.\n\nCould you confirm if the Google Sheets destination URL has changed recently, or if any new permissions were applied?\n\nThanks for your patience.\n\nSupport team"
+}

@@ -1,0 +1,466 @@
+{
+  "name": "02 - AI Email Triage & Routing",
+  "nodes": [
+    {
+      "id": "b2000000-0000-4000-8000-000000000001",
+      "name": "Incoming email webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        400
+      ],
+      "webhookId": "5e0a1c2b-2222-4a7e-9b1a-0000000000b2",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "email-triage",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "b2000000-0000-4000-8000-000000000002",
+      "name": "Build classification request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Works with any email source (Gmail/IMAP/Outlook trigger) that can be mapped to {from, subject, body}.\nconst b = $json.body || {};\nconst email = {\n  from: String(b.from || '').slice(0, 300),\n  subject: String(b.subject || '').slice(0, 500),\n  body: String(b.body || b.text || '').slice(0, 8000),\n};\nif (!email.subject && !email.body) throw new Error('Email needs a subject or a body');\n\nconst SYSTEM = `You are an email triage engine for a small SaaS/automation company.\nClassify ONE email and extract data. Answer with ONE JSON object, no prose:\n{\n  \"category\": \"support\" | \"sales\" | \"invoice\" | \"spam\",\n  \"confidence\": number 0-1,\n  \"sentiment\": \"positive\" | \"neutral\" | \"negative\",\n  \"urgency\": \"low\" | \"medium\" | \"high\",\n  \"summary\": \"one sentence\",\n  \"entities\": {\n    \"people\": [string], \"organizations\": [string], \"emails\": [string],\n    \"account_ids\": [string], \"amounts\": [{\"value\": number, \"currency\": \"ISO 4217\"}], \"dates\": [\"YYYY-MM-DD\"]\n  },\n  \"sales\": null | {\"seats\": integer|null, \"product_interest\": string, \"decision_deadline\": \"YYYY-MM-DD\"|null, \"questions\": [string]},\n  \"invoice\": null | {\"invoice_number\": string, \"vendor\": string, \"period\": string|null,\n     \"line_items\": [{\"description\": string, \"quantity\": number, \"unit_price\": number, \"amount\": number}],\n     \"subtotal\": number, \"tax\": number, \"total\": number, \"currency\": \"ISO 4217\", \"due_date\": \"YYYY-MM-DD\"}\n}\nDefinitions:\n- support: an existing customer reports a problem or asks how to use the product.\n- sales: a prospect asks about pricing, plans, a demo, a quote or a purchase.\n- invoice: a bill, receipt or payment request from a vendor.\n- spam: unsolicited promotion, phishing, scams, get-rich-quick offers.\nFill \"sales\" only for sales and \"invoice\" only for invoice, otherwise null.\nUse only facts from the email. Today is ${new Date().toISOString().slice(0, 10)}. Dates without a year (e.g. \\\"end of January\\\") are deadlines in the future: use the next occurrence after today, unless the email states the year.`;\n\nreturn {\n  json: {\n    email,\n    request: {\n      model: 'openai/gpt-oss-20b',\n      temperature: 0,\n      reasoning_effort: 'low',\n      max_completion_tokens: 2000,\n      response_format: { type: 'json_object' },\n      messages: [\n        { role: 'system', content: SYSTEM },\n        { role: 'user', content: `From: ${email.from}\\nSubject: ${email.subject}\\n\\n${email.body}` },\n      ],\n    },\n  },\n};"
+      }
+    },
+    {
+      "id": "b2000000-0000-4000-8000-000000000003",
+      "name": "Groq: classify + extract",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "UN6Isr7GD4v7I6EV",
+          "name": "Groq API (Bearer header)"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "b2000000-0000-4000-8000-000000000004",
+      "name": "Parse classification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const email = $('Build classification request').item.json.email;\nconst content = $json.choices?.[0]?.message?.content || '';\nlet ai = {};\ntry { ai = JSON.parse(content); }\ncatch (e) { const m = content.match(/\\{[\\s\\S]*\\}/); if (m) ai = JSON.parse(m[0]); }\nconst pick = (v, allowed, dflt) => (allowed.includes(String(v).toLowerCase()) ? String(v).toLowerCase() : dflt);\nconst e = ai.entities || {};\nconst arr = (v) => (Array.isArray(v) ? v : []);\nreturn {\n  json: {\n    email,\n    category: pick(ai.category, ['support', 'sales', 'invoice', 'spam'], 'support'),\n    confidence: Math.max(0, Math.min(1, Number(ai.confidence) || 0)),\n    sentiment: pick(ai.sentiment, ['positive', 'neutral', 'negative'], 'neutral'),\n    urgency: pick(ai.urgency, ['low', 'medium', 'high'], 'medium'),\n    summary: ai.summary || '',\n    entities: {\n      people: arr(e.people), organizations: arr(e.organizations), emails: arr(e.emails),\n      account_ids: arr(e.account_ids), amounts: arr(e.amounts), dates: arr(e.dates),\n    },\n    sales: ai.sales || null,\n    invoice: ai.invoice || null,\n    llm: { model: $json.model || null, total_tokens: $json.usage?.total_tokens ?? null },\n  },\n};"
+      }
+    },
+    {
+      "id": "b2000000-0000-4000-8000-000000000005",
+      "name": "Route by category",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        880,
+        400
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "r-support",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "support",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "support"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "r-sales",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "sales",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "sales"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "r-invoice",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "invoice",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "invoice"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "r-spam",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "spam",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "spam"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b2000000-0000-4000-8000-000000000006",
+      "name": "Support: build reply request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const t = $json;\nconst SYSTEM = `You are a senior support engineer. Write a reply to the customer email below.\nRules: 80-150 words, same language as the customer, acknowledge the exact problem and any IDs/dates they gave, say what we will check next and when they will hear back (within 4 business hours for high urgency, 1 business day otherwise), ask at most one clarifying question, never promise a fix or a refund, sign as \"Support team\". Plain text only.`;\nreturn {\n  json: {\n    request: {\n      model: 'openai/gpt-oss-20b',\n      temperature: 0.3,\n      reasoning_effort: 'low',\n      max_completion_tokens: 1200,\n      messages: [\n        { role: 'system', content: SYSTEM },\n        { role: 'user', content: `Urgency: ${t.urgency}\\nFrom: ${t.email.from}\\nSubject: ${t.email.subject}\\n\\n${t.email.body}` },\n      ],\n    },\n  },\n};"
+      }
+    },
+    {
+      "id": "b2000000-0000-4000-8000-000000000007",
+      "name": "Groq: draft support reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "UN6Isr7GD4v7I6EV",
+          "name": "Groq API (Bearer header)"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "b2000000-0000-4000-8000-000000000008",
+      "name": "Support result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const t = $('Parse classification').item.json;\nconst draft = ($json.choices?.[0]?.message?.content || '').trim();\nreturn {\n  json: {\n    ...t,\n    action: 'draft_reply',\n    queue: t.urgency === 'high' ? 'support-priority' : 'support',\n    draft_reply: draft,\n  },\n};"
+      }
+    },
+    {
+      "id": "b2000000-0000-4000-8000-000000000009",
+      "name": "Sales: CRM deal record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        340
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Shape a CRM-ready record (HubSpot/Pipedrive/Airtable node can be plugged in after this).\nconst t = $json;\nconst s = t.sales || {};\nconst m = (t.email.from.match(/^(.*?)\\s*<([^>]+)>/) || []);\nconst seats = Number.isFinite(Number(s.seats)) && s.seats !== null ? Number(s.seats) : null;\nreturn {\n  json: {\n    ...t,\n    action: 'create_crm_deal',\n    crm: {\n      contact_name: (m[1] || t.entities.people[0] || '').trim() || null,\n      contact_email: m[2] || t.entities.emails[0] || t.email.from,\n      company: t.entities.organizations[0] || null,\n      seats,\n      product_interest: s.product_interest || null,\n      decision_deadline: s.decision_deadline || null,\n      open_questions: Array.isArray(s.questions) ? s.questions : [],\n      priority: seats !== null && seats >= 20 ? 'high' : 'normal',\n      stage: 'new_inbound',\n    },\n  },\n};"
+      }
+    },
+    {
+      "id": "b2000000-0000-4000-8000-000000000010",
+      "name": "Invoice: validate & normalise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        520
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Deterministic checks on top of the LLM extraction: the maths must add up before anything goes to accounting.\nconst t = $json;\nconst inv = t.invoice || {};\nconst num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));\nconst items = (Array.isArray(inv.line_items) ? inv.line_items : []).map((li) => ({\n  description: li.description || '',\n  quantity: num(li.quantity) ?? 1,\n  unit_price: num(li.unit_price),\n  amount: num(li.amount) ?? (num(li.quantity) ?? 1) * (num(li.unit_price) ?? 0),\n}));\nconst r2 = (x) => Math.round(x * 100) / 100;\nconst itemsSum = r2(items.reduce((a, li) => a + (li.amount || 0), 0));\nconst subtotal = num(inv.subtotal);\nconst tax = num(inv.tax) ?? 0;\nconst total = num(inv.total);\nconst checks = {\n  line_items_sum_matches: subtotal !== null && Math.abs(itemsSum - subtotal) < 0.01,\n  total_matches: subtotal !== null && total !== null && Math.abs(r2(subtotal + tax) - total) < 0.01,\n  due_date_valid: /^\\d{4}-\\d{2}-\\d{2}$/.test(inv.due_date || ''),\n  has_number: Boolean(inv.invoice_number),\n};\nconst ok = Object.values(checks).every(Boolean);\nreturn {\n  json: {\n    ...t,\n    action: ok ? 'queue_for_payment' : 'manual_review',\n    invoice: {\n      invoice_number: inv.invoice_number || null,\n      vendor: inv.vendor || t.entities.organizations[0] || null,\n      period: inv.period || null,\n      line_items: items,\n      line_items_sum: itemsSum,\n      subtotal, tax, total,\n      currency: (inv.currency || '').toUpperCase() || null,\n      due_date: inv.due_date || null,\n      ...checks,\n    },\n  },\n};"
+      }
+    },
+    {
+      "id": "b2000000-0000-4000-8000-000000000011",
+      "name": "Spam: discard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        700
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Nothing is sent anywhere; in production you would move/label the message in the mailbox here.\nreturn { json: { ...$json, action: 'discard', reason: $json.summary } };"
+      }
+    },
+    {
+      "id": "b2000000-0000-4000-8000-000000000012",
+      "name": "Respond with triage",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1800,
+        400
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Incoming email webhook": {
+      "main": [
+        [
+          {
+            "node": "Build classification request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build classification request": {
+      "main": [
+        [
+          {
+            "node": "Groq: classify + extract",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq: classify + extract": {
+      "main": [
+        [
+          {
+            "node": "Parse classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse classification": {
+      "main": [
+        [
+          {
+            "node": "Route by category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by category": {
+      "main": [
+        [
+          {
+            "node": "Support: build reply request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sales: CRM deal record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invoice: validate & normalise",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Spam: discard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Support: build reply request": {
+      "main": [
+        [
+          {
+            "node": "Groq: draft support reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq: draft support reply": {
+      "main": [
+        [
+          {
+            "node": "Support result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Support result": {
+      "main": [
+        [
+          {
+            "node": "Respond with triage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sales: CRM deal record": {
+      "main": [
+        [
+          {
+            "node": "Respond with triage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invoice: validate & normalise": {
+      "main": [
+        [
+          {
+            "node": "Respond with triage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Spam: discard": {
+      "main": [
+        [
+          {
+            "node": "Respond with triage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all"
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "exportedFrom": "n8n 2.50.7 (self-hosted, local)"
+  },
+  "tags": [],
+  "active": false
+}

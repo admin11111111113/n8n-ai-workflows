@@ -1,0 +1,40 @@
+{
+  "lead_id": "L-mxa5bomz-v6q4",
+  "received_at": "2026-12-05T08:23:51.177Z",
+  "score": 10,
+  "signals": {
+    "concrete_problem": true,
+    "budget_2k_plus": true,
+    "starts_within_month": true,
+    "business_identity": true,
+    "asks_for_meeting": true,
+    "decision_maker": false,
+    "low_intent": false
+  },
+  "score_reason": "Clear problem, budget, timeline, and request for a call indicate a promising lead.",
+  "route": "hot",
+  "lead": {
+    "name": "Laura Bennett",
+    "email": "laura.bennett@brightdental-clinics.com",
+    "company": "Bright Dental Clinics",
+    "phone": "+1 512 555 0147",
+    "need": "automation that qualifies requests, books them into our scheduling system and sends reminders",
+    "budget": "$8-10k",
+    "timeline": "this month",
+    "decision_maker": false
+  },
+  "reply_draft": "Hi Laura,\n\nThanks for reaching out! We’re excited to help Bright Dental Clinics streamline appointment handling across your six locations. Our n8n‑based workflow can qualify incoming requests, auto‑book them into your scheduling system, and send timely reminders—exactly what you described.\n\nLet’s schedule a quick 20‑minute call this week to dive into your current process, discuss integration options, and outline a roadmap that fits your $8‑10k budget and this‑month launch goal.\n\nLooking forward to chatting!\n\nBest,\nDeidei Corp team",
+  "source": "website contact form",
+  "message": "Hi! We run 6 dental clinics in Texas and our front desk is drowning in appointment requests from the website, WhatsApp and Facebook. We want an automation that qualifies requests, books them into our scheduling system and sends reminders. Budget is around $8-10k, we'd like to start this month. Can we get on a call this week?",
+  "llm": {
+    "model": "openai/gpt-oss-20b",
+    "total_tokens": 1003
+  },
+  "stored": true,
+  "telegram": {
+    "sent": false,
+    "dry_run": true,
+    "chat_id": "YOUR_TELEGRAM_CHAT_ID",
+    "text": "HOT LEAD 10/10 - Bright Dental Clinics\nLaura Bennett <laura.bennett@brightdental-clinics.com> | +1 512 555 0147\nNeed: automation that qualifies requests, books them into our scheduling system and sends reminders\nBudget: $8-10k | Timeline: this month\nWhy: Clear problem, budget, timeline, and request for a call indicate a promising lead.\nLead ID: L-mxa5bomz-v6q4"
+  }
+}

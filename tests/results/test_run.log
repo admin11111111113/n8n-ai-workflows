@@ -1,0 +1,101 @@
+
+[1] Lead intake & qualification
+  lead_hot.json: HTTP 200 in 1.13s, score=10, route=hot
+  PASS  lead_hot.json: HTTP 200
+  PASS  lead_hot.json: has 'lead_id'
+  PASS  lead_hot.json: has 'score'
+  PASS  lead_hot.json: has 'route'
+  PASS  lead_hot.json: has 'lead'
+  PASS  lead_hot.json: has 'reply_draft'
+  PASS  lead_hot.json: has 'stored'
+  PASS  lead_hot.json: score int 1..10
+  PASS  lead_hot.json: routed hot
+  PASS  lead_hot.json: score consistent with route
+  PASS  lead_hot.json: lead.name extracted
+  PASS  lead_hot.json: lead.email extracted
+  PASS  lead_hot.json: lead.company extracted
+  PASS  lead_hot.json: lead.need extracted
+  PASS  lead_hot.json: lead.budget extracted
+  PASS  lead_hot.json: lead.timeline extracted
+  PASS  lead_hot.json: reply draft written
+  PASS  lead_hot.json: stored in Data Table
+  PASS  hot lead: Telegram message built
+  lead_cold.json: HTTP 200 in 1.08s, score=1, route=cold
+  PASS  lead_cold.json: HTTP 200
+  PASS  lead_cold.json: has 'lead_id'
+  PASS  lead_cold.json: has 'score'
+  PASS  lead_cold.json: has 'route'
+  PASS  lead_cold.json: has 'lead'
+  PASS  lead_cold.json: has 'reply_draft'
+  PASS  lead_cold.json: has 'stored'
+  PASS  lead_cold.json: score int 1..10
+  PASS  lead_cold.json: routed cold
+  PASS  lead_cold.json: score consistent with route
+  PASS  lead_cold.json: lead.name extracted
+  PASS  lead_cold.json: lead.email extracted
+  PASS  lead_cold.json: lead.company extracted
+  PASS  lead_cold.json: lead.need extracted
+  PASS  lead_cold.json: lead.budget extracted
+  PASS  lead_cold.json: lead.timeline extracted
+  PASS  lead_cold.json: reply draft written
+  PASS  lead_cold.json: stored in Data Table
+
+[2] Email triage
+  email_support.json: HTTP 200 in 1.77s, category=support, action=draft_reply
+  PASS  email_support.json: HTTP 200
+  PASS  email_support.json: category == support
+  PASS  email_support.json: sentiment enum
+  PASS  email_support.json: entities object
+  PASS  email_support.json: action set by branch
+  PASS  support: draft reply generated
+  email_sales.json: HTTP 200 in 1.12s, category=sales, action=create_crm_deal
+  PASS  email_sales.json: HTTP 200
+  PASS  email_sales.json: category == sales
+  PASS  email_sales.json: sentiment enum
+  PASS  email_sales.json: entities object
+  PASS  email_sales.json: action set by branch
+  PASS  sales: seats=40 extracted to CRM record
+  PASS  sales: 'end of January' resolved to a future date (2027-01-31)
+  email_invoice.json: HTTP 200 in 0.82s, category=invoice, action=queue_for_payment
+  PASS  email_invoice.json: HTTP 200
+  PASS  email_invoice.json: category == invoice
+  PASS  email_invoice.json: sentiment enum
+  PASS  email_invoice.json: entities object
+  PASS  email_invoice.json: action set by branch
+  PASS  invoice: number
+  PASS  invoice: total 111.00
+  PASS  invoice: currency USD
+  PASS  invoice: due date ISO
+  PASS  invoice: line items add up to subtotal
+  email_spam.json: HTTP 200 in 0.59s, category=spam, action=discard
+  PASS  email_spam.json: HTTP 200
+  PASS  email_spam.json: category == spam
+  PASS  email_spam.json: sentiment enum
+  PASS  email_spam.json: entities object
+  PASS  email_spam.json: action set by branch
+  PASS  spam: discarded
+
+[3] RSS job monitor (cache reset, then run twice to prove dedupe)
+  run 1: HTTP 200 in 1.94s, feed=25, new=25, top=5
+  PASS  run 1: HTTP 200
+  PASS  run 1: feed read
+  PASS  run 1: new_items counted
+  PASS  run 1: fresh cache -> new items found
+  PASS  run 1: top list 1..5
+  PASS  run 1: each top item has score+link
+  PASS  run 1: sorted by score
+  PASS  run 1: Telegram digest built
+  run 2: HTTP 200 in 0.62s, feed=25, new=0
+  PASS  run 2: HTTP 200
+  PASS  run 2: dedupe -> 0 new items
+
+[4] AI agent with tools
+  HTTP 200 in 2.34s, tools=['get_exchange_rate', 'calculator']
+  answer: EUR: 1,487.50 EUR   USD: 1,606.65 USD   Rate: 1.0801 (EUR→USD) as of 2026‑12‑04
+  PASS  agent: HTTP 200
+  PASS  agent: answer text
+  PASS  agent: used the exchange-rate HTTP tool
+  PASS  agent: used the calculator tool
+  PASS  agent: EUR total incl. VAT = 1487.50
+
+81 passed, 0 failed

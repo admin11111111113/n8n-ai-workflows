@@ -1,0 +1,504 @@
+{
+  "name": "03 - AI Job Monitor (RSS -> score -> Telegram digest)",
+  "nodes": [
+    {
+      "id": "c3000000-0000-4000-8000-000000000001",
+      "name": "Every 6 hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        160
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c3000000-0000-4000-8000-000000000002",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        340
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c3000000-0000-4000-8000-000000000003",
+      "name": "Run via webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        520
+      ],
+      "webhookId": "5e0a1c2b-3333-4a7e-9b1a-0000000000c3",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "job-monitor/run",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "c3000000-0000-4000-8000-000000000004",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        340
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "j1",
+              "name": "feed_url",
+              "type": "string",
+              "value": "https://weworkremotely.com/categories/remote-programming-jobs.rss"
+            },
+            {
+              "id": "j2",
+              "name": "profile",
+              "type": "string",
+              "value": "AI automation engineer: n8n / Make / Zapier workflows, Python, Node.js, LLM APIs (OpenAI, Groq, Claude), RAG, Telegram/WhatsApp bots, web scraping, REST integrations. Remote only, contract or full-time."
+            },
+            {
+              "id": "j3",
+              "name": "max_items_per_run",
+              "type": "number",
+              "value": 25
+            },
+            {
+              "id": "j4",
+              "name": "top_n",
+              "type": "number",
+              "value": 5
+            },
+            {
+              "id": "j5",
+              "name": "telegram_chat_id",
+              "type": "string",
+              "value": "YOUR_TELEGRAM_CHAT_ID"
+            },
+            {
+              "id": "j6",
+              "name": "notify_dry_run",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "j7",
+              "name": "model",
+              "type": "string",
+              "value": "openai/gpt-oss-20b"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c3000000-0000-4000-8000-000000000005",
+      "name": "Read RSS feed",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        460,
+        340
+      ],
+      "parameters": {
+        "url": "={{ $json.feed_url }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "c3000000-0000-4000-8000-000000000006",
+      "name": "Dedupe (static data)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        340
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Remember every job already seen in the workflow's static data (persists between production runs).\n// Only unseen items continue; the cache is pruned after 30 days so it never grows unbounded.\nconst cfg = $('Config').first().json;\nconst state = $getWorkflowStaticData('global');\nstate.seen = state.seen || {};\n// POST {\"reset_cache\": true} to the webhook to forget everything (useful for demos/tests).\nif (cfg.body && cfg.body.reset_cache === true) state.seen = {};\nconst now = Date.now();\nconst feed = $input.all().map((i) => i.json);\nconst key = (j) => j.guid || j.link || j.title;\nconst fresh = feed.filter((j) => key(j) && !state.seen[key(j)]);\nfor (const j of fresh) state.seen[key(j)] = now;\nfor (const [k, t] of Object.entries(state.seen)) if (now - t > 30 * 864e5) delete state.seen[k];\n\nconst strip = (html) => String(html || '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\\s+/g, ' ').trim();\nconst batch = fresh\n  .sort((a, b) => new Date(b.isoDate || b.pubDate || 0) - new Date(a.isoDate || a.pubDate || 0))\n  .slice(0, cfg.max_items_per_run)\n  .map((j, i) => ({\n    i,\n    title: j.title,\n    link: j.link,\n    published: j.isoDate || j.pubDate || null,\n    snippet: strip(j.contentSnippet || j.content).slice(0, 500),\n  }));\nreturn [{ json: { feed_items: feed.length, new_items: fresh.length, cache_size: Object.keys(state.seen).length, batch } }];"
+      }
+    },
+    {
+      "id": "c3000000-0000-4000-8000-000000000007",
+      "name": "Anything new?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        340
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "if-new",
+              "leftValue": "={{ $json.batch.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c3000000-0000-4000-8000-000000000008",
+      "name": "Build scoring request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        240
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// One batched LLM call for all new jobs (cheaper and faster than one call per item).\nconst cfg = $('Config').first().json;\nconst SYSTEM = `You are a recruiter screening remote job posts for one candidate.\nCandidate profile: ${cfg.profile}\nFor EVERY job in the input list return a fit score 1-10 (10 = perfect match for this profile, 1 = unrelated stack/role) and a reason of max 15 words.\nScore high for automation, integrations, AI/LLM, Python/Node backend, bots, scraping; low for pure frontend, mobile, DevOps-only, senior roles in unrelated stacks, non-remote.\nAnswer with ONE JSON object: {\"scores\": [{\"i\": <index from input>, \"score\": <1-10>, \"reason\": \"...\"}]}`;\nconst jobs = $json.batch.map(({ i, title, snippet }) => ({ i, title, snippet: snippet.slice(0, 350) }));\nreturn {\n  json: {\n    request: {\n      model: cfg.model,\n      temperature: 0,\n      reasoning_effort: 'low',\n      max_completion_tokens: 4000,\n      response_format: { type: 'json_object' },\n      messages: [\n        { role: 'system', content: SYSTEM },\n        { role: 'user', content: JSON.stringify(jobs) },\n      ],\n    },\n  },\n};"
+      }
+    },
+    {
+      "id": "c3000000-0000-4000-8000-000000000009",
+      "name": "Groq: score jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        240
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "UN6Isr7GD4v7I6EV",
+          "name": "Groq API (Bearer header)"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 90000
+        }
+      }
+    },
+    {
+      "id": "c3000000-0000-4000-8000-000000000010",
+      "name": "Rank & build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        240
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const cfg = $('Config').first().json;\nconst d = $('Dedupe (static data)').first().json;\nconst content = $json.choices?.[0]?.message?.content || '';\nlet ai = {};\ntry { ai = JSON.parse(content); }\ncatch (e) { const m = content.match(/\\{[\\s\\S]*\\}/); if (m) ai = JSON.parse(m[0]); }\nconst byIndex = Object.fromEntries((ai.scores || []).map((s) => [Number(s.i), s]));\nconst scored = d.batch.map((job) => {\n  const s = byIndex[job.i] || {};\n  return {\n    title: job.title,\n    link: job.link,\n    published: job.published,\n    score: Math.max(1, Math.min(10, Math.round(Number(s.score) || 1))),\n    reason: s.reason || 'not scored',\n  };\n});\nscored.sort((a, b) => b.score - a.score);\nconst top = scored.slice(0, cfg.top_n);\nconst text = [\n  `Job digest: ${top.length} best of ${d.new_items} new jobs`,\n  '',\n  ...top.map((t, n) => `${n + 1}. [${t.score}/10] ${t.title}\\n   ${t.reason}\\n   ${t.link}`),\n].join('\\n');\nreturn {\n  json: {\n    feed_items: d.feed_items,\n    new_items: d.new_items,\n    scored: scored.length,\n    top,\n    telegram: { chat_id: cfg.telegram_chat_id, text, dry_run: cfg.notify_dry_run, sent: !cfg.notify_dry_run },\n    llm: { model: $json.model || null, total_tokens: $json.usage?.total_tokens ?? null },\n  },\n};"
+      }
+    },
+    {
+      "id": "c3000000-0000-4000-8000-000000000011",
+      "name": "Dry run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1780,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "if-dry",
+              "leftValue": "={{ $json.telegram.dry_run }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c3000000-0000-4000-8000-000000000012",
+      "name": "Telegram (dry-run mock)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        140
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c3000000-0000-4000-8000-000000000013",
+      "name": "Send Telegram digest",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2000,
+        340
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "LSKELg0ciNrGncLj",
+          "name": "Telegram bot (placeholder)"
+        }
+      },
+      "parameters": {
+        "chatId": "={{ $json.telegram.chat_id }}",
+        "text": "={{ $json.telegram.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      },
+      "webhookId": "105f8474-3e1d-4245-9f08-856851ef8112"
+    },
+    {
+      "id": "c3000000-0000-4000-8000-000000000014",
+      "name": "Run summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2220,
+        240
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $('Rank & build digest').first().json }];"
+      }
+    },
+    {
+      "id": "c3000000-0000-4000-8000-000000000015",
+      "name": "Nothing new",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        460
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d = $('Dedupe (static data)').first().json;\nreturn [{ json: { feed_items: d.feed_items, new_items: d.new_items, cache_size: d.cache_size, top: [], message: 'No new jobs since last run - nothing sent.' } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Every 6 hours": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run via webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read RSS feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read RSS feed": {
+      "main": [
+        [
+          {
+            "node": "Dedupe (static data)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedupe (static data)": {
+      "main": [
+        [
+          {
+            "node": "Anything new?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything new?": {
+      "main": [
+        [
+          {
+            "node": "Build scoring request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nothing new",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build scoring request": {
+      "main": [
+        [
+          {
+            "node": "Groq: score jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq: score jobs": {
+      "main": [
+        [
+          {
+            "node": "Rank & build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank & build digest": {
+      "main": [
+        [
+          {
+            "node": "Dry run?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dry run?": {
+      "main": [
+        [
+          {
+            "node": "Telegram (dry-run mock)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Telegram digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram (dry-run mock)": {
+      "main": [
+        [
+          {
+            "node": "Run summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Telegram digest": {
+      "main": [
+        [
+          {
+            "node": "Run summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all"
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "exportedFrom": "n8n 2.50.7 (self-hosted, local)"
+  },
+  "tags": [],
+  "active": false
+}

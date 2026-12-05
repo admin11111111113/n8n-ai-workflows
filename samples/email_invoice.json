@@ -1,0 +1,5 @@
+{
+  "from": "Accounts Receivable <billing@cloudhost-pro.io>",
+  "subject": "Invoice INV-2026-11873 for November 2026",
+  "body": "Dear customer,\n\nPlease find your invoice INV-2026-11873 for the period 1-30 November 2026.\n\nServices: Managed VPS (4 vCPU / 8 GB) x2 - 2 x 48.00 USD\nBackup storage 500 GB - 15.00 USD\nSubtotal: 111.00 USD\nVAT (0%): 0.00 USD\nTotal due: 111.00 USD\n\nDue date: 15 December 2026\nPayment: card on file or bank transfer to IBAN DE00 0000 0000 0000 0000 00, reference INV-2026-11873.\n\nCloudHost Pro billing"
+}

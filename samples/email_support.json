@@ -1,0 +1,5 @@
+{
+  "from": "Priya Sharma <priya.sharma@northwind-retail.com>",
+  "subject": "Order export stopped working since Monday",
+  "body": "Hello,\n\nSince Monday our nightly order export to Google Sheets has stopped. The last successful run was on Sunday 1 December. We did not change anything on our side. Our account ID is NW-20931. This is blocking our warehouse team, so it is quite urgent.\n\nThanks,\nPriya"
+}

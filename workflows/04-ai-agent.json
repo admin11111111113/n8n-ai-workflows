@@ -1,0 +1,214 @@
+{
+  "name": "04 - AI Agent with Tools (Groq + HTTP + Calculator)",
+  "nodes": [
+    {
+      "id": "d4000000-0000-4000-8000-000000000001",
+      "name": "Question webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "5e0a1c2b-4444-4a7e-9b1a-0000000000d4",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-agent",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "d4000000-0000-4000-8000-000000000002",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        260,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.question }}",
+        "options": {
+          "systemMessage": "You are a precise finance assistant for a small agency.\nRules:\n- For ANY exchange rate, call the get_exchange_rate tool; never guess rates from memory.\n- For ANY arithmetic (VAT, totals, conversions), call the calculator tool; do not do maths in your head.\n- Round money to 2 decimals and show the currency code.\n- Answer in 2-5 short lines: the figures first, then the rate and its date as the source.",
+          "maxIterations": 8,
+          "returnIntermediateSteps": true
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "d4000000-0000-4000-8000-000000000003",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        120,
+        540
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "jktD9LcWaFr1Wj2L",
+          "name": "Groq account"
+        }
+      },
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {
+          "temperature": 0
+        }
+      }
+    },
+    {
+      "id": "d4000000-0000-4000-8000-000000000004",
+      "name": "calculator",
+      "type": "@n8n/n8n-nodes-langchain.toolCalculator",
+      "typeVersion": 1,
+      "position": [
+        300,
+        560
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "d4000000-0000-4000-8000-000000000005",
+      "name": "get_exchange_rate",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        560
+      ],
+      "parameters": {
+        "toolDescription": "Returns the latest official (ECB) exchange rate between two currencies. Input: 'from' and 'to' ISO 4217 codes. Output JSON: {base, date, rates: {<to>: rate}}.",
+        "url": "https://api.frankfurter.dev/v1/latest",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "from",
+              "value": "={{ $fromAI('from', 'Base currency ISO 4217 code, e.g. EUR', 'string') }}"
+            },
+            {
+              "name": "to",
+              "value": "={{ $fromAI('to', 'Target currency ISO 4217 code, e.g. USD', 'string') }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d4000000-0000-4000-8000-000000000006",
+      "name": "Format answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Expose which tools the agent actually called, so the caller can audit the answer.\nconst steps = Array.isArray($json.intermediateSteps) ? $json.intermediateSteps : [];\nreturn {\n  json: {\n    question: $('Question webhook').item.json.body.question,\n    answer: $json.output,\n    tools_used: steps.map((s) => s.action?.tool).filter(Boolean),\n    steps: steps.map((s) => ({ tool: s.action?.tool, input: s.action?.toolInput, observation: String(s.observation ?? '').slice(0, 300) })),\n  },\n};"
+      }
+    },
+    {
+      "id": "d4000000-0000-4000-8000-000000000007",
+      "name": "Respond with answer",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        780,
+        300
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Question webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "calculator": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_exchange_rate": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Format answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format answer": {
+      "main": [
+        [
+          {
+            "node": "Respond with answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all"
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "exportedFrom": "n8n 2.50.7 (self-hosted, local)"
+  },
+  "tags": [],
+  "active": false
+}

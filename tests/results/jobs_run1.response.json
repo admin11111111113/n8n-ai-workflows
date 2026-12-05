@@ -1,0 +1,52 @@
+{
+  "feed_items": 25,
+  "new_items": 25,
+  "scored": 25,
+  "top": [
+    {
+      "title": "Vertican: Senior Applied AI Engineer, Document Intelligence",
+      "link": "https://weworkremotely.com/remote-jobs/vertican-senior-applied-ai-engineer-document-intelligence?utm_source=rss&utm_medium=feed&utm_campaign=remote-back-end-programming-jobs",
+      "published": "2026-11-05T17:12:27.000Z",
+      "score": 4,
+      "reason": "Applied AI doc, some fit"
+    },
+    {
+      "title": "OpenTrain AI: Full-Stack Engineer",
+      "link": "https://weworkremotely.com/remote-jobs/opentrain-ai-full-stack-engineer?utm_source=rss&utm_medium=feed&utm_campaign=remote-full-stack-programming-jobs",
+      "published": "2026-11-06T20:13:18.000Z",
+      "score": 3,
+      "reason": "Full-stack AI eval, some fit"
+    },
+    {
+      "title": "RHONDOS Inc: Director, Solutions Engineering",
+      "link": "https://weworkremotely.com/remote-jobs/rhondos-inc-director-solutions-engineering?utm_source=rss&utm_medium=feed&utm_campaign=remote-full-stack-programming-jobs",
+      "published": "2026-11-13T15:58:19.000Z",
+      "score": 2,
+      "reason": "SAP security, limited automation"
+    },
+    {
+      "title": "Crazy Maple Studio: AI-Assisted Story Writer (1099 Contract)",
+      "link": "https://weworkremotely.com/remote-jobs/crazy-maple-studio-ai-assisted-story-writer-1099-contract?utm_source=rss&utm_medium=feed&utm_campaign=remote-full-stack-programming-jobs",
+      "published": "2026-11-13T15:58:18.000Z",
+      "score": 2,
+      "reason": "Mobile gaming, no backend focus"
+    },
+    {
+      "title": "Boulevard: Staff Software Engineer, Ecosystem",
+      "link": "https://weworkremotely.com/remote-jobs/boulevard-staff-software-engineer-ecosystem?utm_source=rss&utm_medium=feed&utm_campaign=remote-full-stack-programming-jobs",
+      "published": "2026-11-13T15:58:11.000Z",
+      "score": 2,
+      "reason": "Full-stack, but not automation focus"
+    }
+  ],
+  "telegram": {
+    "chat_id": "YOUR_TELEGRAM_CHAT_ID",
+    "text": "Job digest: 5 best of 25 new jobs\n\n1. [4/10] Vertican: Senior Applied AI Engineer, Document Intelligence\n   Applied AI doc, some fit\n   https://weworkremotely.com/remote-jobs/vertican-senior-applied-ai-engineer-document-intelligence?utm_source=rss&utm_medium=feed&utm_campaign=remote-back-end-programming-jobs\n2. [3/10] OpenTrain AI: Full-Stack Engineer\n   Full-stack AI eval, some fit\n   https://weworkremotely.com/remote-jobs/opentrain-ai-full-stack-engineer?utm_source=rss&utm_medium=feed&utm_campaign=remote-full-stack-programming-jobs\n3. [2/10] RHONDOS Inc: Director, Solutions Engineering\n   SAP security, limited automation\n   https://weworkremotely.com/remote-jobs/rhondos-inc-director-solutions-engineering?utm_source=rss&utm_medium=feed&utm_campaign=remote-full-stack-programming-jobs\n4. [2/10] Crazy Maple Studio: AI-Assisted Story Writer (1099 Contract)\n   Mobile gaming, no backend focus\n   https://weworkremotely.com/remote-jobs/crazy-maple-studio-ai-assisted-story-writer-1099-contract?utm_source=rss&utm_medium=feed&utm_campaign=remote-full-stack-programming-jobs\n5. [2/10] Boulevard: Staff Software Engineer, Ecosystem\n   Full-stack, but not automation focus\n   https://weworkremotely.com/remote-jobs/boulevard-staff-software-engineer-ecosystem?utm_source=rss&utm_medium=feed&utm_campaign=remote-full-stack-programming-jobs",
+    "dry_run": true,
+    "sent": false
+  },
+  "llm": {
+    "model": "openai/gpt-oss-20b",
+    "total_tokens": 3129
+  }
+}

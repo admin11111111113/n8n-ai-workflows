@@ -1,0 +1,68 @@
+{
+  "email": {
+    "from": "Accounts Receivable <billing@cloudhost-pro.io>",
+    "subject": "Invoice INV-2026-11873 for November 2026",
+    "body": "Dear customer,\n\nPlease find your invoice INV-2026-11873 for the period 1-30 November 2026.\n\nServices: Managed VPS (4 vCPU / 8 GB) x2 - 2 x 48.00 USD\nBackup storage 500 GB - 15.00 USD\nSubtotal: 111.00 USD\nVAT (0%): 0.00 USD\nTotal due: 111.00 USD\n\nDue date: 15 December 2026\nPayment: card on file or bank transfer to IBAN DE00 0000 0000 0000 0000 00, reference INV-2026-11873.\n\nCloudHost Pro billing"
+  },
+  "category": "invoice",
+  "confidence": 0.99,
+  "sentiment": "neutral",
+  "urgency": "medium",
+  "summary": "Invoice INV-2026-11873 for November 2026 services and backup storage totaling 111.00 USD due 15 December 2026.",
+  "entities": {
+    "people": [],
+    "organizations": [
+      "CloudHost Pro billing"
+    ],
+    "emails": [
+      "billing@cloudhost-pro.io"
+    ],
+    "account_ids": [],
+    "amounts": [
+      {
+        "value": 111,
+        "currency": "USD"
+      }
+    ],
+    "dates": [
+      "2026-11-01",
+      "2026-11-30",
+      "2026-12-15"
+    ]
+  },
+  "sales": null,
+  "invoice": {
+    "invoice_number": "INV-2026-11873",
+    "vendor": "CloudHost Pro billing",
+    "period": "2026-11-01 to 2026-11-30",
+    "line_items": [
+      {
+        "description": "Managed VPS (4 vCPU / 8 GB)",
+        "quantity": 2,
+        "unit_price": 48,
+        "amount": 96
+      },
+      {
+        "description": "Backup storage 500 GB",
+        "quantity": 1,
+        "unit_price": 15,
+        "amount": 15
+      }
+    ],
+    "line_items_sum": 111,
+    "subtotal": 111,
+    "tax": 0,
+    "total": 111,
+    "currency": "USD",
+    "due_date": "2026-12-15",
+    "line_items_sum_matches": true,
+    "total_matches": true,
+    "due_date_valid": true,
+    "has_number": true
+  },
+  "llm": {
+    "model": "openai/gpt-oss-20b",
+    "total_tokens": 1082
+  },
+  "action": "queue_for_payment"
+}

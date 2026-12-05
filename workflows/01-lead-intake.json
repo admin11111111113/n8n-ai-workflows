@@ -1,0 +1,507 @@
+{
+  "name": "01 - AI Lead Intake & Qualification",
+  "nodes": [
+    {
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Lead form webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "5e0a1c2b-1111-4a7e-9b1a-0000000000a1",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "config.hot_threshold",
+              "type": "number",
+              "value": 7
+            },
+            {
+              "id": "c2",
+              "name": "config.telegram_chat_id",
+              "type": "string",
+              "value": "YOUR_TELEGRAM_CHAT_ID"
+            },
+            {
+              "id": "c3",
+              "name": "config.notify_dry_run",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "c4",
+              "name": "config.model",
+              "type": "string",
+              "value": "openai/gpt-oss-20b"
+            }
+          ]
+        },
+        "options": {
+          "dotNotation": true
+        }
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "Build LLM request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Normalise the raw form payload and build an OpenAI-compatible chat request.\n// The LLM only extracts facts + yes/no buying signals; the score itself is computed in code (next node),\n// so it is deterministic, explainable and easy to tune.\nconst b = $json.body || {};\nconst clean = (v, max = 500) => String(v ?? '').trim().slice(0, max);\nconst lead = {\n  name: clean(b.name, 120),\n  email: clean(b.email, 200).toLowerCase(),\n  company: clean(b.company, 200),\n  phone: clean(b.phone, 60),\n  source: clean(b.source || 'webhook', 100),\n  message: clean(b.message, 4000),\n};\nif (!lead.message && !lead.email) {\n  throw new Error('Empty submission: at least \"message\" or \"email\" is required');\n}\n\nconst SYSTEM = `You qualify inbound leads for Deidei Corp, a small agency that builds AI automations (n8n workflows, LLM integrations, chatbots, data pipelines).\nRead ONE form submission (JSON) and answer with ONE JSON object, no prose, with exactly these keys:\n- \"name\", \"email\", \"company\", \"phone\": strings or null\n- \"need\": one sentence, what the lead wants\n- \"budget\": budget as stated (e.g. \"$8-10k\") or null\n- \"timeline\": timeline as stated (e.g. \"this month\") or null\n- \"decision_maker\": true, false or null\n- \"signals\": object of booleans, judge each one independently:\n    \"concrete_problem\": describes a concrete business problem that automation/AI can solve\n    \"budget_2k_plus\": states a budget of at least 2,000 USD (or equivalent)\n    \"starts_within_month\": wants to start or launch within about one month\n    \"business_identity\": gives a company name or a company email domain\n    \"asks_for_meeting\": asks for a call, meeting, demo or proposal\n    \"decision_maker\": runs/owns the business or is a head/director/founder\n    \"low_intent\": student, just curious, job seeker, vendor pitch or spam\n- \"score_reason\": max 25 words, why this lead is or is not promising\n- \"reply_draft\": a reply email of 60-120 words in the language of the message, friendly and specific to their need, proposing a next step, signed \"Deidei Corp team\"\nNever invent facts that are not in the submission: use null / false instead.`;\n\nreturn {\n  json: {\n    received_at: new Date().toISOString(),\n    raw: lead,\n    request: {\n      model: $json.config.model,\n      temperature: 0.2,\n      reasoning_effort: 'low',\n      max_completion_tokens: 1500,\n      response_format: { type: 'json_object' },\n      messages: [\n        { role: 'system', content: SYSTEM },\n        { role: 'user', content: JSON.stringify(lead) },\n      ],\n    },\n  },\n};"
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "name": "Groq: extract + score",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "UN6Isr7GD4v7I6EV",
+          "name": "Groq API (Bearer header)"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000005",
+      "name": "Parse & validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Never trust LLM output blindly: parse, coerce types, fall back to the form data.\n// Scoring is deterministic: the LLM extracts yes/no signals, the rubric below turns them into 1-10.\nconst src = $('Build LLM request').item.json;\nconst cfg = $('Config').item.json.config;\nconst content = $json.choices?.[0]?.message?.content || '';\nlet ai = {};\ntry { ai = JSON.parse(content); }\ncatch (e) { const m = content.match(/\\{[\\s\\S]*\\}/); if (m) ai = JSON.parse(m[0]); }\nconst nz = (v) => (v === undefined || v === null || String(v).trim() === '' ? null : v);\n\nconst RUBRIC = {\n  concrete_problem: 3,\n  budget_2k_plus: 2,\n  starts_within_month: 2,\n  business_identity: 1,\n  asks_for_meeting: 1,\n  decision_maker: 1,\n};\nconst s = ai.signals || {};\nconst signals = Object.fromEntries([...Object.keys(RUBRIC), 'low_intent'].map((k) => [k, s[k] === true]));\nlet score = 1 + Object.entries(RUBRIC).reduce((acc, [k, w]) => acc + (signals[k] ? w : 0), 0);\nif (signals.low_intent) score = Math.min(score, 3);\nscore = Math.max(1, Math.min(10, score));\n\nconst lead = {\n  name: nz(ai.name) ?? nz(src.raw.name),\n  email: nz(ai.email) ?? nz(src.raw.email),\n  company: nz(ai.company) ?? nz(src.raw.company),\n  phone: nz(ai.phone) ?? nz(src.raw.phone),\n  need: nz(ai.need),\n  budget: nz(ai.budget),\n  timeline: nz(ai.timeline),\n  decision_maker: typeof ai.decision_maker === 'boolean' ? ai.decision_maker : null,\n};\nreturn {\n  json: {\n    lead_id: 'L-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),\n    received_at: src.received_at,\n    score,\n    signals,\n    score_reason: nz(ai.score_reason) || '',\n    route: score >= cfg.hot_threshold ? 'hot' : 'cold',\n    lead,\n    reply_draft: nz(ai.reply_draft) || '',\n    source: src.raw.source,\n    message: src.raw.message,\n    llm: { model: $json.model || null, total_tokens: $json.usage?.total_tokens ?? null },\n  },\n};\n"
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000006",
+      "name": "Shape table row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Flatten to the columns of the \"leads\" Data Table.\nconst p = $json;\nreturn {\n  json: {\n    lead_id: p.lead_id,\n    received_at: p.received_at,\n    name: p.lead.name || '',\n    email: p.lead.email || '',\n    company: p.lead.company || '',\n    need: p.lead.need || '',\n    budget: p.lead.budget || '',\n    timeline: p.lead.timeline || '',\n    score: p.score,\n    route: p.route,\n    reply_draft: p.reply_draft,\n    source: p.source || '',\n  },\n};"
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000007",
+      "name": "Save lead to Data Table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000008",
+      "name": "Hot lead? (score >= threshold)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "if-hot",
+              "leftValue": "={{ $('Parse & validate').item.json.route }}",
+              "rightValue": "hot",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000009",
+      "name": "Build Telegram alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        180
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const p = $('Parse & validate').item.json;\nconst cfg = $('Config').item.json.config;\nconst l = p.lead;\nconst text = [\n  `HOT LEAD ${p.score}/10 - ${l.company || l.name || 'unknown'}`,\n  `${l.name || '-'} <${l.email || '-'}>${l.phone ? ' | ' + l.phone : ''}`,\n  `Need: ${l.need || '-'}`,\n  `Budget: ${l.budget || '-'} | Timeline: ${l.timeline || '-'}`,\n  `Why: ${p.score_reason}`,\n  `Lead ID: ${p.lead_id}`,\n].join('\\n');\nreturn { json: { chat_id: cfg.telegram_chat_id, text, dry_run: cfg.notify_dry_run } };"
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000010",
+      "name": "Dry run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        180
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "if-dry",
+              "leftValue": "={{ $json.dry_run }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000011",
+      "name": "Telegram (dry-run mock)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        80
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000012",
+      "name": "Send Telegram alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2200,
+        280
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "LSKELg0ciNrGncLj",
+          "name": "Telegram bot (placeholder)"
+        }
+      },
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "webhookId": "826f93cd-282b-4537-9899-ce5af459734c"
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000013",
+      "name": "Hot result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        180
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const p = $('Parse & validate').item.json;\nconst alert = $('Build Telegram alert').item.json;\nreturn {\n  json: {\n    ...p,\n    stored: Boolean($('Save lead to Data Table').item.json.id),\n    telegram: { sent: !alert.dry_run, dry_run: alert.dry_run, chat_id: alert.chat_id, text: alert.text },\n  },\n};"
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000014",
+      "name": "Cold result (nurture log)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Cold leads are only stored (already done) and logged for a nurture sequence.\nconst p = $('Parse & validate').item.json;\nconsole.log(`[lead-intake] cold lead ${p.lead_id} score=${p.score} email=${p.lead.email}`);\nreturn { json: { ...p, stored: Boolean($('Save lead to Data Table').item.json.id), next_step: 'nurture_sequence' } };"
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000015",
+      "name": "Respond with result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Lead form webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Build LLM request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build LLM request": {
+      "main": [
+        [
+          {
+            "node": "Groq: extract + score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq: extract + score": {
+      "main": [
+        [
+          {
+            "node": "Parse & validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & validate": {
+      "main": [
+        [
+          {
+            "node": "Shape table row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape table row": {
+      "main": [
+        [
+          {
+            "node": "Save lead to Data Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save lead to Data Table": {
+      "main": [
+        [
+          {
+            "node": "Hot lead? (score >= threshold)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hot lead? (score >= threshold)": {
+      "main": [
+        [
+          {
+            "node": "Build Telegram alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cold result (nurture log)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Telegram alert": {
+      "main": [
+        [
+          {
+            "node": "Dry run?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dry run?": {
+      "main": [
+        [
+          {
+            "node": "Telegram (dry-run mock)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Telegram alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram (dry-run mock)": {
+      "main": [
+        [
+          {
+            "node": "Hot result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Telegram alert": {
+      "main": [
+        [
+          {
+            "node": "Hot result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hot result": {
+      "main": [
+        [
+          {
+            "node": "Respond with result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cold result (nurture log)": {
+      "main": [
+        [
+          {
+            "node": "Respond with result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all"
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "exportedFrom": "n8n 2.50.7 (self-hosted, local)"
+  },
+  "tags": [],
+  "active": false
+}
